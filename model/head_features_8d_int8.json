@@ -1,0 +1,54 @@
+{
+  "source_model": "/Users/shenfangqi/Code/cambot/prj/model/head_classifier.keras",
+  "cut_layer": "cim_features_8d",
+  "tflite_model": "/Users/shenfangqi/Code/cambot/prj/model/head_features_8d_int8.tflite",
+  "size_bytes": 18504,
+  "representative_images": 200,
+  "input": {
+    "name": "image",
+    "shape": [
+      1,
+      96,
+      96,
+      1
+    ],
+    "dtype": "uint8",
+    "scale": 1.0,
+    "zero_point": 0,
+    "real_value_formula": "real = (quantized - zero_point) * scale"
+  },
+  "output": {
+    "name": "Identity",
+    "shape": [
+      1,
+      8
+    ],
+    "dtype": "int8",
+    "scale": 0.026226934045553207,
+    "zero_point": -128,
+    "real_value_formula": "real = (quantized - zero_point) * scale"
+  },
+  "representative_output_int8_min_per_feature": [
+    -128,
+    -128,
+    -128,
+    -128,
+    -128,
+    -128,
+    -128,
+    -128
+  ],
+  "representative_output_int8_max_per_feature": [
+    -128,
+    -44,
+    17,
+    85,
+    -128,
+    -21,
+    -36,
+    126
+  ],
+  "representative_output_saturated_high_count": 0,
+  "feature_quantization_mean_absolute_error": 0.014662520959973335,
+  "feature_quantization_max_absolute_error": 0.08833485841751099
+}

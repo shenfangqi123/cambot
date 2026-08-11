@@ -1,0 +1,62 @@
+menu "Cambot camera configuration"
+
+config CAMBOT_AP_SSID
+    string "Camera Wi-Fi name"
+    default "CAMBOT-CAMERA"
+
+config CAMBOT_AP_PASSWORD
+    string "Camera Wi-Fi password (minimum 8 characters)"
+    default "cambot123"
+
+menu "Camera GPIO pins"
+    config CAMBOT_CAM_PIN_PWDN
+        int "PWDN"
+        default -1
+    config CAMBOT_CAM_PIN_RESET
+        int "RESET"
+        default -1
+    config CAMBOT_CAM_PIN_XCLK
+        int "XCLK"
+        default 15
+    config CAMBOT_CAM_PIN_SIOD
+        int "SIOD / SDA"
+        default 4
+    config CAMBOT_CAM_PIN_SIOC
+        int "SIOC / SCL"
+        default 5
+    config CAMBOT_CAM_PIN_D0
+        int "D0 / Y2"
+        default 11
+    config CAMBOT_CAM_PIN_D1
+        int "D1 / Y3"
+        default 9
+    config CAMBOT_CAM_PIN_D2
+        int "D2 / Y4"
+        default 8
+    config CAMBOT_CAM_PIN_D3
+        int "D3 / Y5"
+        default 10
+    config CAMBOT_CAM_PIN_D4
+        int "D4 / Y6"
+        default 12
+    config CAMBOT_CAM_PIN_D5
+        int "D5 / Y7"
+        default 18
+    config CAMBOT_CAM_PIN_D6
+        int "D6 / Y8"
+        default 17
+    config CAMBOT_CAM_PIN_D7
+        int "D7 / Y9"
+        default 16
+    config CAMBOT_CAM_PIN_VSYNC
+        int "VSYNC"
+        default 6
+    config CAMBOT_CAM_PIN_HREF
+        int "HREF"
+        default 7
+    config CAMBOT_CAM_PIN_PCLK
+        int "PCLK"
+        default 13
+endmenu
+
+endmenu

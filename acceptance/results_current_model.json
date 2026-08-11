@@ -1,0 +1,207 @@
+{
+  "frozen_model": "model/head_classifier_int8.tflite",
+  "threshold": 0.5,
+  "frames": 780,
+  "float_single_frame": {
+    "accuracy": 0.9153846153846154,
+    "errors": 66,
+    "confusion_matrix": [
+      [
+        384,
+        36
+      ],
+      [
+        30,
+        330
+      ]
+    ],
+    "classification_report": {
+      "headless": {
+        "precision": 0.927536231884058,
+        "recall": 0.9142857142857143,
+        "f1-score": 0.920863309352518,
+        "support": 420.0
+      },
+      "head": {
+        "precision": 0.9016393442622951,
+        "recall": 0.9166666666666666,
+        "f1-score": 0.9090909090909091,
+        "support": 360.0
+      },
+      "accuracy": 0.9153846153846154,
+      "macro avg": {
+        "precision": 0.9145877880731765,
+        "recall": 0.9154761904761904,
+        "f1-score": 0.9149771092217136,
+        "support": 780.0
+      },
+      "weighted avg": {
+        "precision": 0.915583822212475,
+        "recall": 0.9153846153846154,
+        "f1-score": 0.9154298938471601,
+        "support": 780.0
+      }
+    }
+  },
+  "int8_single_frame": {
+    "accuracy": 0.9179487179487179,
+    "errors": 64,
+    "confusion_matrix": [
+      [
+        390,
+        30
+      ],
+      [
+        34,
+        326
+      ]
+    ],
+    "classification_report": {
+      "headless": {
+        "precision": 0.9198113207547169,
+        "recall": 0.9285714285714286,
+        "f1-score": 0.9241706161137441,
+        "support": 420.0
+      },
+      "head": {
+        "precision": 0.9157303370786517,
+        "recall": 0.9055555555555556,
+        "f1-score": 0.9106145251396648,
+        "support": 360.0
+      },
+      "accuracy": 0.9179487179487179,
+      "macro avg": {
+        "precision": 0.9177708289166844,
+        "recall": 0.9170634920634921,
+        "f1-score": 0.9173925706267044,
+        "support": 780.0
+      },
+      "weighted avg": {
+        "precision": 0.9179277898273023,
+        "recall": 0.9179487179487179,
+        "f1-score": 0.9179139587410922,
+        "support": 780.0
+      }
+    }
+  },
+  "int8_smoothed": {
+    "3": {
+      "accuracy": 0.941025641025641,
+      "errors": 46,
+      "head_recall": 0.9277777777777778,
+      "headless_recall": 0.9523809523809523
+    },
+    "5": {
+      "accuracy": 0.9487179487179487,
+      "errors": 40,
+      "head_recall": 0.9361111111111111,
+      "headless_recall": 0.9595238095238096
+    }
+  },
+  "per_video_int8": [
+    {
+      "video": "training_20260811_180401_head.mkv",
+      "label": "head",
+      "frames": 60,
+      "correct": 56,
+      "accuracy": 0.9333333333333333,
+      "mean_head_probability": 0.8328775763511658
+    },
+    {
+      "video": "training_20260811_180502_head.mkv",
+      "label": "head",
+      "frames": 60,
+      "correct": 60,
+      "accuracy": 1.0,
+      "mean_head_probability": 0.9649088382720947
+    },
+    {
+      "video": "training_20260811_180617_head.mkv",
+      "label": "head",
+      "frames": 60,
+      "correct": 60,
+      "accuracy": 1.0,
+      "mean_head_probability": 0.9370442628860474
+    },
+    {
+      "video": "training_20260811_180723_head.mkv",
+      "label": "head",
+      "frames": 60,
+      "correct": 60,
+      "accuracy": 1.0,
+      "mean_head_probability": 0.9774739742279053
+    },
+    {
+      "video": "training_20260811_180840_head.mkv",
+      "label": "head",
+      "frames": 60,
+      "correct": 32,
+      "accuracy": 0.5333333333333333,
+      "mean_head_probability": 0.46796876192092896
+    },
+    {
+      "video": "training_20260811_180949_head.mkv",
+      "label": "head",
+      "frames": 60,
+      "correct": 58,
+      "accuracy": 0.9666666666666667,
+      "mean_head_probability": 0.8049479126930237
+    },
+    {
+      "video": "training_20260811_181059_headless.mkv",
+      "label": "headless",
+      "frames": 60,
+      "correct": 60,
+      "accuracy": 1.0,
+      "mean_head_probability": 0.009700520895421505
+    },
+    {
+      "video": "training_20260811_181213_headless.mkv",
+      "label": "headless",
+      "frames": 60,
+      "correct": 51,
+      "accuracy": 0.85,
+      "mean_head_probability": 0.2536458373069763
+    },
+    {
+      "video": "training_20260811_181317_headless.mkv",
+      "label": "headless",
+      "frames": 60,
+      "correct": 42,
+      "accuracy": 0.7,
+      "mean_head_probability": 0.34778645634651184
+    },
+    {
+      "video": "training_20260811_181427_headless.mkv",
+      "label": "headless",
+      "frames": 60,
+      "correct": 60,
+      "accuracy": 1.0,
+      "mean_head_probability": 0.05149739608168602
+    },
+    {
+      "video": "training_20260811_181529_headless.mkv",
+      "label": "headless",
+      "frames": 60,
+      "correct": 60,
+      "accuracy": 1.0,
+      "mean_head_probability": 0.05644531175494194
+    },
+    {
+      "video": "training_20260811_181646_headless.mkv",
+      "label": "headless",
+      "frames": 60,
+      "correct": 60,
+      "accuracy": 1.0,
+      "mean_head_probability": 0.02942708320915699
+    },
+    {
+      "video": "training_20260811_181821_headless.mkv",
+      "label": "headless",
+      "frames": 60,
+      "correct": 57,
+      "accuracy": 0.95,
+      "mean_head_probability": 0.09348957985639572
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+.DS_Store
+
+# Python environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+
+# ESP-IDF generated files and downloaded components
+build/
+managed_components/
+sdkconfig.old
+
+# Locally captured/generated media
+captures/
+recordings/
+
+# Local editor state
+.vscode/
+.idea/

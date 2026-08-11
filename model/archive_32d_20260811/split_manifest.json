@@ -1,0 +1,72 @@
+{
+  "train": {
+    "count": 2100,
+    "class_counts": {
+      "headless": 1020,
+      "head": 1080
+    },
+    "sequences": [
+      "training_20260807_182129_head",
+      "training_20260807_182722_headless",
+      "training_20260807_183148_head",
+      "training_20260807_183405_head",
+      "training_20260807_183521_headless",
+      "training_20260807_184050_head",
+      "training_20260807_184213_headless",
+      "training_20260807_184355_head",
+      "training_20260807_184505_headless",
+      "training_20260808_130916_head",
+      "training_20260808_131029_headless",
+      "training_20260809_161459_head",
+      "training_20260809_161604_headless",
+      "training_20260809_161715_head",
+      "training_20260809_161829_headless",
+      "training_20260811_113258_head",
+      "training_20260811_113413_head",
+      "training_20260811_113521_head",
+      "training_20260811_113630_headless",
+      "training_20260811_113737_headless",
+      "training_20260811_170139_headless",
+      "training_20260811_170349_headless",
+      "training_20260811_170538_head",
+      "training_20260811_170652_head",
+      "training_20260811_170754_head",
+      "training_20260811_170857_headless",
+      "training_20260811_173235_headless",
+      "training_20260811_173342_headless",
+      "training_20260811_173457_headless",
+      "training_20260811_173723_head",
+      "training_20260811_173829_head",
+      "training_20260811_174324_head",
+      "training_20260811_174426_head",
+      "training_20260811_174658_headless",
+      "training_20260811_174901_headless"
+    ]
+  },
+  "validation": {
+    "count": 240,
+    "class_counts": {
+      "headless": 120,
+      "head": 120
+    },
+    "sequences": [
+      "training_20260807_183922_headless",
+      "training_20260808_131422_headless",
+      "training_20260811_173618_head",
+      "training_20260811_174550_head"
+    ]
+  },
+  "test": {
+    "count": 240,
+    "class_counts": {
+      "headless": 120,
+      "head": 120
+    },
+    "sequences": [
+      "training_20260807_183804_head",
+      "training_20260811_170242_headless",
+      "training_20260811_173936_head",
+      "training_20260811_174759_headless"
+    ]
+  }
+}

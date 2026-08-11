@@ -1,0 +1,142 @@
+{
+  "model": "32-channel visual backbone + 32-to-8 digital bottleneck + bias-free 8x2 CIM",
+  "threshold": 0.5,
+  "frames": 780,
+  "int8_single_frame": {
+    "accuracy": 0.9384615384615385,
+    "errors": 48,
+    "confusion_matrix": [
+      [
+        398,
+        22
+      ],
+      [
+        26,
+        334
+      ]
+    ]
+  },
+  "smoothed": {
+    "3": {
+      "accuracy": 0.9576923076923077,
+      "errors": 33,
+      "confusion_matrix": [
+        [
+          410,
+          10
+        ],
+        [
+          23,
+          337
+        ]
+      ]
+    },
+    "5": {
+      "accuracy": 0.9576923076923077,
+      "errors": 33,
+      "confusion_matrix": [
+        [
+          409,
+          11
+        ],
+        [
+          22,
+          338
+        ]
+      ]
+    }
+  },
+  "per_video": [
+    {
+      "video": "training_20260811_180401_head.mkv",
+      "label": "head",
+      "accuracy": 0.9666666666666667,
+      "correct": 58,
+      "frames": 60
+    },
+    {
+      "video": "training_20260811_180502_head.mkv",
+      "label": "head",
+      "accuracy": 1.0,
+      "correct": 60,
+      "frames": 60
+    },
+    {
+      "video": "training_20260811_180617_head.mkv",
+      "label": "head",
+      "accuracy": 1.0,
+      "correct": 60,
+      "frames": 60
+    },
+    {
+      "video": "training_20260811_180723_head.mkv",
+      "label": "head",
+      "accuracy": 1.0,
+      "correct": 60,
+      "frames": 60
+    },
+    {
+      "video": "training_20260811_180840_head.mkv",
+      "label": "head",
+      "accuracy": 0.6,
+      "correct": 36,
+      "frames": 60
+    },
+    {
+      "video": "training_20260811_180949_head.mkv",
+      "label": "head",
+      "accuracy": 1.0,
+      "correct": 60,
+      "frames": 60
+    },
+    {
+      "video": "training_20260811_181059_headless.mkv",
+      "label": "headless",
+      "accuracy": 1.0,
+      "correct": 60,
+      "frames": 60
+    },
+    {
+      "video": "training_20260811_181213_headless.mkv",
+      "label": "headless",
+      "accuracy": 0.9666666666666667,
+      "correct": 58,
+      "frames": 60
+    },
+    {
+      "video": "training_20260811_181317_headless.mkv",
+      "label": "headless",
+      "accuracy": 0.7833333333333333,
+      "correct": 47,
+      "frames": 60
+    },
+    {
+      "video": "training_20260811_181427_headless.mkv",
+      "label": "headless",
+      "accuracy": 1.0,
+      "correct": 60,
+      "frames": 60
+    },
+    {
+      "video": "training_20260811_181529_headless.mkv",
+      "label": "headless",
+      "accuracy": 0.9833333333333333,
+      "correct": 59,
+      "frames": 60
+    },
+    {
+      "video": "training_20260811_181646_headless.mkv",
+      "label": "headless",
+      "accuracy": 0.9833333333333333,
+      "correct": 59,
+      "frames": 60
+    },
+    {
+      "video": "training_20260811_181821_headless.mkv",
+      "label": "headless",
+      "accuracy": 0.9166666666666666,
+      "correct": 55,
+      "frames": 60
+    }
+  ]
+}
