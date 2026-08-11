@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import struct
 import time
 import zlib
@@ -32,6 +32,7 @@ class Packet:
 class ParserStats:
     packets: int = 0
     crc_errors: int = 0
+    crc_error_sequences: list[int] = field(default_factory=list)
     invalid_headers: int = 0
     timeouts: int = 0
     discarded_bytes: int = 0
@@ -114,6 +115,8 @@ def read_packet(stream, stats: ParserStats, timeout: float = 2.0) -> Packet | No
             continue
         if zlib.crc32(payload) & 0xFFFFFFFF != expected_crc:
             stats.crc_errors += 1
+            if len(stats.crc_error_sequences) < 20:
+                stats.crc_error_sequences.append(sequence)
             sync.clear()
             continue
 

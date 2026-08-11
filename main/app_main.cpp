@@ -1,5 +1,6 @@
 #include "camera_server.h"
 #include "head_features.h"
+#include <cstring>
 #include "driver/usb_serial_jtag.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -24,6 +25,15 @@ typedef struct __attribute__((packed)) {
 } cim1_header_t;
 
 static_assert(sizeof(cim1_header_t) == 32, "unexpected CIM1 header size");
+
+typedef struct __attribute__((packed)) {
+    cim1_header_t header;
+    uint8_t image[HEAD_FEATURE_IMAGE_BYTES];
+    int8_t features[HEAD_FEATURE_COUNT];
+} cim1_packet_t;
+
+static_assert(sizeof(cim1_packet_t) == 32 + HEAD_FEATURE_IMAGE_BYTES + HEAD_FEATURE_COUNT,
+              "unexpected CIM1 packet size");
 
 static constexpr uint8_t CIM1_VERSION = 1;
 static constexpr uint8_t CIM1_FLAG_INFERENCE_OK = 1;
@@ -63,24 +73,25 @@ extern "C" void app_main(void)
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&usb_config));
     ESP_LOGI(TAG, "USB CIM1 grayscale + 8D feature stream ready");
 
-    static uint8_t gray[96 * 96];
+    static cim1_packet_t packet;
     const uint32_t session_id = esp_random();
     ESP_LOGI(TAG, "CIM1 session=0x%08lx", static_cast<unsigned long>(session_id));
     uint32_t sequence = 0;
     while (true) {
-        if (camera_capture_gray96(gray, sizeof(gray)) != ESP_OK) continue;
+        if (camera_capture_gray96(packet.image, sizeof(packet.image)) != ESP_OK) continue;
 
-        int8_t features[HEAD_FEATURE_COUNT] = {};
+        memset(packet.features, 0, sizeof(packet.features));
         const int64_t inference_start = esp_timer_get_time();
         const esp_err_t inference_result =
-            head_features_extract(gray, sizeof(gray), features);
+            head_features_extract(packet.image, sizeof(packet.image), packet.features);
         const uint32_t inference_time_us = static_cast<uint32_t>(
             esp_timer_get_time() - inference_start);
 
-        uint32_t payload_crc = crc32_ieee_update(0, gray, sizeof(gray));
+        uint32_t payload_crc = crc32_ieee_update(0, packet.image, sizeof(packet.image));
         payload_crc = crc32_ieee_update(
-            payload_crc, reinterpret_cast<const uint8_t *>(features), sizeof(features));
-        cim1_header_t header = {
+            payload_crc, reinterpret_cast<const uint8_t *>(packet.features),
+            sizeof(packet.features));
+        packet.header = {
             .magic = {'C', 'I', 'M', '1'},
             .version = CIM1_VERSION,
             .flags = static_cast<uint8_t>(
@@ -88,15 +99,13 @@ extern "C" void app_main(void)
             .header_size = sizeof(cim1_header_t),
             .session_id = session_id,
             .sequence = sequence,
-            .image_size = sizeof(gray),
+            .image_size = sizeof(packet.image),
             .feature_count = HEAD_FEATURE_COUNT,
             .reserved = {0, 0, 0},
             .inference_time_us = inference_time_us,
             .payload_crc32 = payload_crc,
         };
-        const bool sent = usb_write_all(&header, sizeof(header)) &&
-                          usb_write_all(gray, sizeof(gray)) &&
-                          usb_write_all(features, sizeof(features));
+        const bool sent = usb_write_all(&packet, sizeof(packet));
         if (!sent) {
             vTaskDelay(pdMS_TO_TICKS(20));
         }
@@ -107,9 +116,10 @@ extern "C" void app_main(void)
             ESP_LOGI(TAG,
                      "seq=%lu inference=%lu us features=[%d,%d,%d,%d,%d,%d,%d,%d]",
                      static_cast<unsigned long>(sequence),
-                     static_cast<unsigned long>(inference_time_us), features[0], features[1],
-                     features[2], features[3], features[4], features[5], features[6],
-                     features[7]);
+                     static_cast<unsigned long>(inference_time_us), packet.features[0],
+                     packet.features[1], packet.features[2], packet.features[3],
+                     packet.features[4], packet.features[5], packet.features[6],
+                     packet.features[7]);
         }
         ++sequence;
     }

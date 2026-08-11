@@ -38,18 +38,21 @@ def find_port() -> str:
     return ports[0]
 
 
-def make_interpreter(model: Path):
-    runtime_name = "TensorFlow Lite builtin kernels"
+def make_interpreter(model: Path, reference: bool = False):
+    runtime_name = "TensorFlow Lite reference kernels" if reference else \
+        "TensorFlow Lite builtin kernels"
     try:
         import tensorflow as tf
         # Preserving all tensors disables default delegates such as XNNPACK. This is
         # the deterministic desktop baseline; it still need not round identically to TFLM.
+        resolver_type = (
+            tf.lite.experimental.OpResolverType.BUILTIN_REF if reference else
+            tf.lite.experimental.OpResolverType.BUILTIN_WITHOUT_DEFAULT_DELEGATES
+        )
         interpreter = tf.lite.Interpreter(
             model_path=str(model),
             experimental_preserve_all_tensors=True,
-            experimental_op_resolver_type=(
-                tf.lite.experimental.OpResolverType.BUILTIN_WITHOUT_DEFAULT_DELEGATES
-            ),
+            experimental_op_resolver_type=resolver_type,
         )
         runtime_version = tf.__version__
     except ImportError:
@@ -98,17 +101,26 @@ class ComparisonStats:
     error_gt_1: int = 0
     error_gt_2: int = 0
     classification_matches: int = 0
+    reference_exact_frames: int = 0
+    reference_different_elements: int = 0
+    reference_absolute_error_sum: int = 0
+    reference_error_gt_1: int = 0
+    reference_error_gt_2: int = 0
+    reference_classification_matches: int = 0
     saved_mismatches: int = 0
     inference_time_us_sum: int = 0
     max_inference_time_us: int = 0
 
     def __post_init__(self):
         self.max_abs_error_per_feature = [0] * FEATURE_COUNT
+        self.reference_max_abs_error_per_feature = [0] * FEATURE_COUNT
 
 
 def save_mismatch(directory: Path, session_id: int, sequence: int, image: bytes,
-                  esp: np.ndarray, desktop: np.ndarray, difference: np.ndarray,
-                  esp_prediction: int, desktop_prediction: int) -> None:
+                  esp: np.ndarray, desktop: np.ndarray, reference: np.ndarray,
+                  difference: np.ndarray, reference_difference: np.ndarray,
+                  esp_prediction: int, desktop_prediction: int,
+                  reference_prediction: int) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     stem = directory / f"session_{session_id:08x}_sequence_{sequence:010d}"
     stem.with_suffix(".pgm").write_bytes(f"P5\n{WIDTH} {HEIGHT}\n255\n".encode() + image)
@@ -117,9 +129,12 @@ def save_mismatch(directory: Path, session_id: int, sequence: int, image: bytes,
         "session_id": session_id,
         "esp_features": esp.tolist(),
         "desktop_features": desktop.tolist(),
+        "reference_features": reference.tolist(),
         "difference_desktop_minus_esp": difference.tolist(),
+        "difference_reference_minus_esp": reference_difference.tolist(),
         "esp_prediction": esp_prediction,
         "desktop_prediction": desktop_prediction,
+        "reference_prediction": reference_prediction,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
@@ -141,6 +156,8 @@ def main() -> int:
     model_sha256 = hashlib.sha256(model_bytes).hexdigest()
     interpreter, input_info, output_info, runtime_name, runtime_version = \
         make_interpreter(args.model)
+    reference_interpreter, reference_input_info, reference_output_info, \
+        reference_runtime_name, _ = make_interpreter(args.model, reference=True)
     weights = load_weights(args.weights)
     parser_stats = ParserStats()
     comparison = ComparisonStats()
@@ -158,6 +175,7 @@ def main() -> int:
         "model": str(args.model),
         "model_sha256": model_sha256,
         "desktop_runtime": runtime_name,
+        "reference_runtime": reference_runtime_name,
         "desktop_runtime_version": runtime_version,
         "python": sys.version.split()[0],
         "platform": platform.platform(),
@@ -174,11 +192,19 @@ def main() -> int:
             interpreter.set_tensor(input_info["index"], image)
             interpreter.invoke()
             desktop = interpreter.get_tensor(output_info["index"])[0].astype(np.int16)
+            reference_interpreter.set_tensor(reference_input_info["index"], image)
+            reference_interpreter.invoke()
+            reference = reference_interpreter.get_tensor(
+                reference_output_info["index"]
+            )[0].astype(np.int16)
             esp = np.frombuffer(packet.features, dtype=np.int8).astype(np.int16)
             difference = desktop - esp
+            reference_difference = reference - esp
             absolute = np.abs(difference)
+            reference_absolute = np.abs(reference_difference)
             esp_prediction = classify(esp, weights)
             desktop_prediction = classify(desktop, weights)
+            reference_prediction = classify(reference, weights)
 
             comparison.compared_frames += 1
             comparison.inference_time_us_sum += packet.inference_time_us
@@ -191,15 +217,32 @@ def main() -> int:
             comparison.error_gt_1 += int(np.count_nonzero(absolute > 1))
             comparison.error_gt_2 += int(np.count_nonzero(absolute > 2))
             comparison.classification_matches += int(esp_prediction == desktop_prediction)
+            comparison.reference_different_elements += int(
+                np.count_nonzero(reference_absolute)
+            )
+            comparison.reference_absolute_error_sum += int(reference_absolute.sum())
+            comparison.reference_error_gt_1 += int(np.count_nonzero(reference_absolute > 1))
+            comparison.reference_error_gt_2 += int(np.count_nonzero(reference_absolute > 2))
+            comparison.reference_classification_matches += int(
+                esp_prediction == reference_prediction
+            )
             if not np.any(absolute):
                 comparison.exact_frames += 1
             else:
                 comparison.max_abs_error_per_feature = np.maximum(
                     comparison.max_abs_error_per_feature, absolute
                 ).astype(int).tolist()
+            if not np.any(reference_absolute):
+                comparison.reference_exact_frames += 1
+            else:
+                comparison.reference_max_abs_error_per_feature = np.maximum(
+                    comparison.reference_max_abs_error_per_feature, reference_absolute
+                ).astype(int).tolist()
+            if np.any(absolute) or np.any(reference_absolute):
                 if comparison.saved_mismatches < args.max_saved_mismatches:
                     save_mismatch(mismatch_dir, packet.session_id, packet.sequence, packet.image, esp,
-                                  desktop, difference, esp_prediction, desktop_prediction)
+                                  desktop, reference, difference, reference_difference,
+                                  esp_prediction, desktop_prediction, reference_prediction)
                     comparison.saved_mismatches += 1
             if args.report_every and comparison.compared_frames % args.report_every == 0:
                 print(f"frames={comparison.compared_frames} exact={comparison.exact_frames} "
@@ -210,6 +253,10 @@ def main() -> int:
                   if comparison.compared_frames else 0.0)
     class_rate = (comparison.classification_matches / comparison.compared_frames
                   if comparison.compared_frames else 0.0)
+    reference_class_rate = (
+        comparison.reference_classification_matches / comparison.compared_frames
+        if comparison.compared_frames else 0.0
+    )
     mean_abs_error = (comparison.absolute_error_sum / comparison.compared_elements
                       if comparison.compared_elements else 0.0)
     elapsed_seconds = time.monotonic() - started_at
@@ -218,6 +265,9 @@ def main() -> int:
         if comparison.compared_frames else 0.0
     )
     max_error = max(comparison.max_abs_error_per_feature, default=0)
+    reference_max_error = max(
+        comparison.reference_max_abs_error_per_feature, default=0
+    )
     transport_clean = (
         parser_stats.crc_errors == 0
         and parser_stats.invalid_headers == 0
@@ -227,20 +277,36 @@ def main() -> int:
         and parser_stats.session_changes == 0
     )
     if (comparison.compared_frames and transport_clean and
-            comparison.exact_frames == comparison.compared_frames):
+            comparison.exact_frames == comparison.compared_frames and
+            comparison.reference_exact_frames == comparison.compared_frames):
         grade = "A_EXACT"
-    elif (comparison.compared_frames and transport_clean and max_error <= 1 and
-          class_rate == 1.0):
-        grade = "B_CANDIDATE_REQUIRES_KERNEL_ROUNDING_EXPLANATION"
+    elif (comparison.compared_frames and transport_clean and
+          comparison.reference_exact_frames == comparison.compared_frames):
+        grade = "A_REFERENCE_EXACT_BUILTIN_KERNEL_DIFF"
+    elif (comparison.compared_frames and transport_clean and reference_max_error <= 1 and
+          reference_class_rate == 1.0):
+        grade = "B_REFERENCE_CANDIDATE_REQUIRES_KERNEL_ROUNDING_EXPLANATION"
     else:
         grade = "FAIL"
     report = {
         "grade": grade,
         **asdict(comparison),
         "max_abs_error_per_feature": comparison.max_abs_error_per_feature,
+        "reference_max_abs_error_per_feature": (
+            comparison.reference_max_abs_error_per_feature
+        ),
         "exact_frame_rate": exact_rate,
         "classification_match_rate": class_rate,
+        "reference_exact_frame_rate": (
+            comparison.reference_exact_frames / comparison.compared_frames
+            if comparison.compared_frames else 0.0
+        ),
+        "reference_classification_match_rate": reference_class_rate,
         "mean_absolute_error": mean_abs_error,
+        "reference_mean_absolute_error": (
+            comparison.reference_absolute_error_sum / comparison.compared_elements
+            if comparison.compared_elements else 0.0
+        ),
         "average_inference_time_us": average_inference_time_us,
         "elapsed_seconds": elapsed_seconds,
         "effective_compared_fps": (

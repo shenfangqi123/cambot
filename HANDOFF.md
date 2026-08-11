@@ -119,7 +119,8 @@ the stable comparison set for future versions.
 - `idf.py size` reports 398,904 bytes total image size and 81% of the app partition free.
   IRAM is currently 16,383/16,384 bytes; future IRAM-resident additions may fail to link
   unless component/configuration usage is reduced.
-- The firmware has NOT been flashed to the physical ESP32-S3 yet.
+- Flashed and verified on ESP32-S3 USB serial/JTAG device `44:1b:f6:94:1c:58` at
+  `/dev/cu.usbmodem11101` on 2026-08-11.
 
 The firmware intentionally stops at the 8D int8 feature tensor. It does not run the
 8x2 classifier or Softmax.
@@ -147,6 +148,28 @@ Current loop behavior:
 4. Inspect every saved mismatch before changing any threshold or acceptance rule.
 5. Run a 30-60 minute soak test and record CRC errors, sequence gaps, session changes,
    inference failures, resets, latency, effective frame rate and comparison grade.
+
+## Physical-device result (2026-08-11)
+
+The initial three-write USB implementation showed intermittent CRC failures. Firmware
+was changed to construct one contiguous 9,256-byte `CIM1` packet and submit it with one
+`usb_serial_jtag_write_bytes` loop. A subsequent 1,000-frame run was transport-clean:
+
+- CRC errors: 0; sequence gaps/reorders: 0; inference failures: 0; session changes: 0.
+- ESP vs desktop builtin: 664/1,000 exact frames; 536/8,000 differing elements;
+  maximum error 2; reconstructed classification 1,000/1,000 equal.
+- ESP vs desktop reference: 993/1,000 exact frames; 7/8,000 differing elements;
+  every difference exactly 1; reconstructed classification 1,000/1,000 equal.
+- Device inference: 100.886 ms average, 146.100 ms maximum; effective 9.157 fps.
+- Grade: `B_REFERENCE_CANDIDATE_REQUIRES_KERNEL_ROUNDING_EXPLANATION`.
+- Report: `acceptance/device/esp32s3_8d_1000frames_20260811.json`.
+
+Evidence for the B-grade explanation: for the previously observed builtin error-2 frame,
+the same image run through desktop `BUILTIN_REF` matched all eight ESP bytes exactly.
+Across the formal run only seven ESP/reference elements differed, all by one, while all
+three feature sources reconstructed the same class on all 1,000 frames. This localizes
+the residual to quantized-kernel rounding paths, but it is intentionally not labeled
+byte-exact A. The required 30-60 minute soak test remains pending.
 
 ## Commands
 

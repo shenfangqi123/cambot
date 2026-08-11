@@ -43,10 +43,12 @@ inference failures.
 
 Validator grades are intentionally strict:
 
-- `A_EXACT`: every int8 feature is byte-identical.
-- `B_CANDIDATE_REQUIRES_KERNEL_ROUNDING_EXPLANATION`: differences are at most 1 and
-  reconstructed classifications all agree; this is not accepted until kernel rounding
-  is demonstrated as the cause.
+- `A_EXACT`: ESP, desktop builtin and desktop reference outputs are all byte-identical.
+- `A_REFERENCE_EXACT_BUILTIN_KERNEL_DIFF`: ESP and reference are byte-identical while
+  the optimized desktop builtin path differs.
+- `B_REFERENCE_CANDIDATE_REQUIRES_KERNEL_ROUNDING_EXPLANATION`: ESP/reference differences
+  are at most 1 and reconstructed classifications all agree; retain the evidence and do
+  not silently relax the byte-exact target.
 - `FAIL`: larger/systematic differences, classification disagreement or no valid frames.
 
 ## Head classifier training
