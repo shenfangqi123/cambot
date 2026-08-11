@@ -4,10 +4,10 @@ Updated: 2026-08-11 (Asia/Tokyo)
 
 ## Current objective
 
-The model was revised for an external 8x2 CIM classifier. The next session should
-start ESP32-S3/CIM deployment and on-device debugging using the frozen INT8 model
-described below. Do not retrain or modify the fixed acceptance set unless the user
-explicitly starts a new model cycle.
+The 8D truncated model and robust host comparison tooling are now integrated and build
+successfully. The next session should flash the physical ESP32-S3, validate at least
+1000 matched frames, and run a 30-60 minute soak test. Do not retrain or modify the fixed
+acceptance set unless the user explicitly starts a new model cycle.
 
 ## Model
 
@@ -108,42 +108,45 @@ the stable comparison set for future versions.
 - Board: ESP32-S3 with 16 MB flash and 8 MB PSRAM.
 - Camera: GC0308, source RGB565 320x240; center-cropped and downsampled to 96x96 gray.
 - TFLite Micro component: `espressif/esp-tflite-micro` 1.3.7.
-- Inference implementation: `main/head_classifier.cpp`.
+- Inference implementation: `main/head_features.cpp`.
 - Firmware entry point: `main/app_main.cpp`.
 - Tensor arena: 256 KiB, allocated from PSRAM with internal-RAM fallback.
 - Model is embedded into the compiled firmware image.
-- Latest firmware: `build/cambot_camera.bin` (about 400 KiB).
+- Embedded model: `main/head_features_8d_int8.tflite`; SHA-256
+  `a9632970d23d101a3c71e1c043d3643e08de00486c4955c6642da73e452e5a94`.
+- Latest firmware: `build/cambot_camera.bin` (399,024 bytes after the current build).
 - Full `idf.py build` succeeds.
+- `idf.py size` reports 398,904 bytes total image size and 81% of the app partition free.
+  IRAM is currently 16,383/16,384 bytes; future IRAM-resident additions may fail to link
+  unless component/configuration usage is reduced.
 - The firmware has NOT been flashed to the physical ESP32-S3 yet.
 
-Important: firmware currently performs only single-frame inference. The previously
-evaluated 5-frame causal probability mean is not implemented on-device yet.
+The firmware intentionally stops at the 8D int8 feature tensor. It does not run the
+8x2 classifier or Softmax.
 
 Current loop behavior:
 
 1. Capture one 96x96 grayscale camera frame.
-2. Run INT8 inference.
-3. Log `head=yes/no probability=...` at threshold 0.5.
-4. Send the original grayscale frame over USB using the existing `CAM0` framing.
+2. Run the truncated INT8 model and retain all eight raw int8 outputs.
+3. Send one `CIM1` packet containing session ID, sequence, inference status/time,
+   the exact 9216 input bytes, eight feature bytes and payload CRC32.
+4. Log features once per 30 frames; inference errors are logged immediately.
 
 ## Recommended next-session sequence
 
-1. Implement a fixed 5-value causal ring buffer in the ESP firmware and classify on
-   the mean head probability. Reset/prime it safely at startup.
-2. Consider reducing inference log frequency so serial logging does not dominate
-   frame timing.
-3. Rebuild with ESP-IDF 5.4.4.
-4. Connect the board, identify the serial port, then flash only after confirming the
+1. Connect the board, identify the serial port, then flash only after confirming the
    target port with the user if ambiguous.
-5. Monitor boot output and confirm:
+2. Monitor boot output and confirm:
    - camera initialization;
    - model schema and tensor allocation;
    - reported tensor-arena usage;
    - repeated successful inference;
-   - plausible probability changes with head/no-head scenes.
-6. Measure on-device inference latency and effective frame rate.
-7. Run a 30-60 minute real-camera soak test and record persistent false positives,
-   false negatives, crashes, allocation failures, and USB streaming regressions.
+   - output tensor is `[1,8]` int8 with expected quantization.
+3. Run `tools/usb_feature_validator.py --frames 1000`. Target `A_EXACT`; the B grade is
+   only a candidate pending a demonstrated TFLite/TFLM rounding explanation.
+4. Inspect every saved mismatch before changing any threshold or acceptance rule.
+5. Run a 30-60 minute soak test and record CRC errors, sequence gaps, session changes,
+   inference failures, resets, latency, effective frame rate and comparison grade.
 
 ## Commands
 
@@ -160,6 +163,13 @@ Desktop USB viewer:
 cd /Users/shenfangqi/Code/cambot/prj
 source /Users/shenfangqi/esp/esp-idf-v5.4.4/export.sh
 python tools/usb_viewer.py
+```
+
+Feature validator:
+
+```bash
+.venv/bin/python tools/usb_feature_validator.py \
+  --port /dev/cu.usbmodemXXXX --frames 1000
 ```
 
 ## Training pipeline reference (do not run for ESP debugging)

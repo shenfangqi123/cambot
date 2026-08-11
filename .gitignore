@@ -13,6 +13,7 @@ sdkconfig.old
 # Locally captured/generated media
 captures/
 recordings/
+validation_failures/
 
 # Local editor state
 .vscode/

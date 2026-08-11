@@ -1,7 +1,8 @@
 # Cambot ESP32-S3 Camera
 
-ESP32-S3 camera USB grayscale streamer. It does not start Wi-Fi. Frames are sent through
-the built-in USB Serial/JTAG connection to the desktop viewer.
+ESP32-S3 camera USB grayscale and 8D feature streamer. It does not start Wi-Fi. Each
+camera tensor and its TFLite Micro output are sent together through the built-in USB
+Serial/JTAG connection.
 
 Detected board hardware: ESP32-S3 rev 0.2, 16 MB quad Flash and 8 MB embedded PSRAM.
 Detected camera: GC0308. It captures stable 320x240 RGB565 frames, center-crops 240x240,
@@ -27,6 +28,26 @@ python tools/usb_viewer.py
 ```
 
 Click the image or press Space to save a 96x96 grayscale PGM under `captures/`.
+
+Validate ESP32 TFLite Micro output against desktop TFLite on the exact same image bytes:
+
+```bash
+.venv/bin/python tools/usb_feature_validator.py --port /dev/cu.usbmodemXXXX --frames 1000
+```
+
+USB uses the versioned `CIM1` packet defined in `tools/cim_protocol.py`. A packet contains
+a random boot/session ID, sequence, inference status, inference time, 9216 image bytes,
+8 raw int8 feature bytes and an IEEE CRC32. The parser rejects invalid lengths/versions,
+resynchronizes on the next magic, detects session changes and records CRC, sequence and
+inference failures.
+
+Validator grades are intentionally strict:
+
+- `A_EXACT`: every int8 feature is byte-identical.
+- `B_CANDIDATE_REQUIRES_KERNEL_ROUNDING_EXPLANATION`: differences are at most 1 and
+  reconstructed classifications all agree; this is not accepted until kernel rounding
+  is demonstrated as the cause.
+- `FAIL`: larger/systematic differences, classification disagreement or no valid frames.
 
 ## Head classifier training
 

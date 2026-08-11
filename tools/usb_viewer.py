@@ -6,7 +6,6 @@ from datetime import datetime
 import glob
 import json
 import subprocess
-import struct
 import threading
 import time
 import webbrowser
@@ -16,9 +15,9 @@ from urllib.parse import urlparse
 
 import serial
 
+from cim_protocol import ParserStats, read_packet
 
-MAGIC = b"CAM0"
-HEADER = struct.Struct("<4sIIHH")
+
 WIDTH = 96
 HEIGHT = 96
 PIXELS = WIDTH * HEIGHT
@@ -26,6 +25,7 @@ PIXELS = WIDTH * HEIGHT
 state_lock = threading.Lock()
 latest_frame = None
 latest_sequence = 0
+latest_features = None
 reader_status = "正在等待 USB 视频帧…"
 capture_dir = Path(__file__).resolve().parent.parent / "captures"
 recording_dir = Path(__file__).resolve().parent.parent / "recordings"
@@ -115,42 +115,30 @@ def find_port():
     return ports[0]
 
 
-def read_exact(stream, size):
-    data = bytearray()
-    while len(data) < size:
-        chunk = stream.read(size - len(data))
-        if chunk:
-            data.extend(chunk)
-    return bytes(data)
-
-
 def usb_reader(port, stopped):
-    global latest_frame, latest_sequence, reader_status
+    global latest_frame, latest_sequence, latest_features, reader_status
+    parser_stats = ParserStats()
     while not stopped.is_set():
         try:
             with serial.Serial(port, 2_000_000, timeout=1) as stream:
                 with state_lock:
                     reader_status = f"已连接 {port}，等待首帧…"
-                sync = bytearray()
                 while not stopped.is_set():
-                    sync.extend(read_exact(stream, 1))
-                    if len(sync) > len(MAGIC):
-                        del sync[:-len(MAGIC)]
-                    if bytes(sync) != MAGIC:
+                    packet = read_packet(stream, parser_stats)
+                    if packet is None:
                         continue
-
-                    rest = read_exact(stream, HEADER.size - len(MAGIC))
-                    magic, sequence, size, width, height = HEADER.unpack(MAGIC + rest)
-                    if magic != MAGIC or size != PIXELS or width != WIDTH or height != HEIGHT:
-                        sync.clear()
-                        continue
-                    pixels = read_exact(stream, size)
-                    recording.write(pixels)
+                    recording.write(packet.image)
                     with state_lock:
-                        latest_frame = pixels
-                        latest_sequence = sequence
-                        reader_status = f"USB 正常 · 帧 {sequence}"
-                    sync.clear()
+                        latest_frame = packet.image
+                        latest_sequence = packet.sequence
+                        latest_features = [
+                            value - 256 if value >= 128 else value for value in packet.features
+                        ]
+                        inference = "推理正常" if packet.inference_ok else "推理失败"
+                        reader_status = (
+                            f"USB 正常 · 帧 {packet.sequence} · {inference} · "
+                            f"特征 {latest_features} · CRC错误 {parser_stats.crc_errors}"
+                        )
         except (OSError, serial.SerialException) as exc:
             with state_lock:
                 reader_status = f"USB 连接中断：{exc}，正在重试…"
