@@ -59,7 +59,9 @@ static bool usb_write_all(const void *data, size_t size)
         cursor += written;
         size -= written;
     }
-    return true;
+    // write_bytes() only copies into the software TX ring buffer.  Do not start
+    // producing the next frame until the complete packet has reached the host.
+    return usb_serial_jtag_wait_tx_done(pdMS_TO_TICKS(1000)) == ESP_OK;
 }
 
 extern "C" void app_main(void)

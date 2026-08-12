@@ -12,8 +12,10 @@ import hashlib
 import json
 from pathlib import Path
 import platform
+import queue
 import signal
 import sys
+import threading
 import time
 
 import numpy as np
@@ -146,6 +148,8 @@ def main() -> int:
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
     parser.add_argument("--weights", type=Path, default=DEFAULT_WEIGHTS)
     parser.add_argument("--frames", type=int, default=1000, help="0 表示持续运行")
+    parser.add_argument("--duration-minutes", type=float, default=0,
+                        help="达到指定分钟数后停止；0表示不按时间停止")
     parser.add_argument("--report-every", type=int, default=100)
     parser.add_argument("--max-saved-mismatches", type=int, default=100)
     parser.add_argument("--report", type=Path, help="同时将最终 JSON 报告写入此路径")
@@ -162,6 +166,9 @@ def main() -> int:
     parser_stats = ParserStats()
     comparison = ComparisonStats()
     stopped = False
+    reader_queue_drops = 0
+    max_queue_depth = 0
+    reader_error = None
     started_at = time.monotonic()
     mismatch_dir = PROJECT / "validation_failures" / datetime.now().strftime("%Y%m%d_%H%M%S")
 
@@ -183,10 +190,41 @@ def main() -> int:
         "tflm_version": "espressif/esp-tflite-micro 1.3.7",
     }, ensure_ascii=False, indent=2))
 
+    packet_queue = queue.Queue(maxsize=4096)
+    reader_stop = threading.Event()
+    capture_deadline = (
+        started_at + args.duration_minutes * 60 if args.duration_minutes > 0 else None
+    )
+
     with serial.Serial(port, args.baud, timeout=0.1) as stream:
+        def usb_reader():
+            nonlocal reader_queue_drops, reader_error
+            try:
+                while (not reader_stop.is_set() and not stopped and
+                       (capture_deadline is None or time.monotonic() < capture_deadline)):
+                    packet = read_packet(stream, parser_stats)
+                    if packet is None:
+                        continue
+                    try:
+                        packet_queue.put(packet, timeout=0.5)
+                    except queue.Full:
+                        reader_queue_drops += 1
+            except (OSError, serial.SerialException) as exc:
+                reader_error = str(exc)
+            finally:
+                reader_stop.set()
+
+        reader_thread = threading.Thread(target=usb_reader, daemon=True)
+        reader_thread.start()
         while not stopped and (args.frames == 0 or comparison.compared_frames < args.frames):
-            packet = read_packet(stream, parser_stats)
-            if packet is None or not packet.inference_ok:
+            if reader_stop.is_set() and packet_queue.empty():
+                break
+            try:
+                packet = packet_queue.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            max_queue_depth = max(max_queue_depth, packet_queue.qsize())
+            if not packet.inference_ok:
                 continue
             image = np.frombuffer(packet.image, dtype=np.uint8).reshape(1, HEIGHT, WIDTH, 1)
             interpreter.set_tensor(input_info["index"], image)
@@ -247,7 +285,9 @@ def main() -> int:
             if args.report_every and comparison.compared_frames % args.report_every == 0:
                 print(f"frames={comparison.compared_frames} exact={comparison.exact_frames} "
                       f"different_elements={comparison.different_elements} "
-                      f"crc_errors={parser_stats.crc_errors}")
+                      f"crc_errors={parser_stats.crc_errors} queue={packet_queue.qsize()}")
+        reader_stop.set()
+        reader_thread.join(timeout=2.5)
 
     exact_rate = (comparison.exact_frames / comparison.compared_frames
                   if comparison.compared_frames else 0.0)
@@ -275,6 +315,8 @@ def main() -> int:
         and parser_stats.duplicates_or_reorders == 0
         and parser_stats.inference_failures == 0
         and parser_stats.session_changes == 0
+        and reader_queue_drops == 0
+        and reader_error is None
     )
     if (comparison.compared_frames and transport_clean and
             comparison.exact_frames == comparison.compared_frames and
@@ -313,6 +355,9 @@ def main() -> int:
             comparison.compared_frames / elapsed_seconds if elapsed_seconds else 0.0
         ),
         "transport_clean": transport_clean,
+        "reader_queue_drops": reader_queue_drops,
+        "max_queue_depth": max_queue_depth,
+        "reader_error": reader_error,
         "parser": asdict(parser_stats),
         "model_sha256": model_sha256,
         "mismatch_directory": str(mismatch_dir) if comparison.saved_mismatches else None,
