@@ -1,6 +1,7 @@
 #include "camera_server.h"
 #include "head_features.h"
 #include <cstring>
+#include "driver/gpio.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -9,6 +10,28 @@
 #include "freertos/task.h"
 
 static const char *TAG = "cambot";
+static constexpr gpio_num_t HEAD_LED_GPIO = GPIO_NUM_14;
+
+static void head_led_startup_test(void)
+{
+    const gpio_config_t config = {
+        .pin_bit_mask = 1ULL << HEAD_LED_GPIO,
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    ESP_ERROR_CHECK(gpio_config(&config));
+    ESP_ERROR_CHECK(gpio_set_level(HEAD_LED_GPIO, 0));
+
+    ESP_LOGI(TAG, "GPIO14 LED startup test: three flashes");
+    for (int flash = 0; flash < 3; ++flash) {
+        ESP_ERROR_CHECK(gpio_set_level(HEAD_LED_GPIO, 1));
+        vTaskDelay(pdMS_TO_TICKS(500));
+        ESP_ERROR_CHECK(gpio_set_level(HEAD_LED_GPIO, 0));
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+}
 
 typedef struct __attribute__((packed)) {
     char magic[4];
@@ -66,6 +89,7 @@ static bool usb_write_all(const void *data, size_t size)
 
 extern "C" void app_main(void)
 {
+    head_led_startup_test();
     ESP_ERROR_CHECK(camera_init());
     ESP_ERROR_CHECK(head_features_init());
     usb_serial_jtag_driver_config_t usb_config = {
