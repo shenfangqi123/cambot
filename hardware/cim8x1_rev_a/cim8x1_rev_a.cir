@@ -1,0 +1,63 @@
+* CAMBOT 8x1 differential fixed-resistor CIM Rev A
+* Generic SPICE netlist. Ideal op-amp behavior is used to validate DC mapping;
+* replace EOPP/EOPN with the vendor OPA2320 macro-model for stability analysis.
+
+.title CAMBOT CIM8x1 Rev A DC and transient mapping
+.param VCM=1.25 RF=2490 CF=22p
+
+* Example feature activation codes. Override U0..U7 with .step/.alter or a
+* generated vector file. Voltage mapping is VCM + u/255 volts.
+.param U0=0 U1=46 U2=83 U3=46 U4=0 U5=31 U6=29 U7=46
+
+BVI0 vi0 0 V={VCM+U0/255}
+BVI1 vi1 0 V={VCM+U1/255}
+BVI2 vi2 0 V={VCM+U2/255}
+BVI3 vi3 0 V={VCM+U3/255}
+BVI4 vi4 0 V={VCM+U4/255}
+BVI5 vi5 0 V={VCM+U5/255}
+BVI6 vi6 0 V={VCM+U6/255}
+BVI7 vi7 0 V={VCM+U7/255}
+VVCM vcm 0 {VCM}
+
+* Positive conductance column
+R0P vi0 sump 100000
+R1P vi1 sump 100000
+R2P vi2 sump 100000
+R3P vi3 sump 10544.7
+R4P vi4 sump 100000
+R5P vi5 sump 10000
+R6P vi6 sump 100000
+R7P vi7 sump 100000
+
+* Negative conductance column
+R0N vi0 sumn 40217.5
+R1N vi1 sumn 19011.2
+R2N vi2 sumn 15800.6
+R3N vi3 sumn 100000
+R4N vi4 sumn 13686.6
+R5N vi5 sumn 100000
+R6N vi6 sumn 12194.5
+R7N vi7 sumn 10857.2
+
+* Ideal high-gain TIA models for functional/DC verification.
+EOPP outp 0 vcm sump 1e6
+EOPN outn 0 vcm sumn 1e6
+RFP outp sump {RF}
+RFN outn sumn {RF}
+CFP outp sump {CF}
+CFN outn sumn {CF}
+
+* ADC input loading/protection approximation.
+RAP outp ainp 100
+RAN outn ainn 100
+RLOADP ainp 0 10Meg
+RLOADN ainn 0 10Meg
+
+* VMARGIN is V(ainn,ainp) = VOUT_N - VOUT_P.
+.op
+.tran 1u 2m
+.meas op VOUT_P FIND V(outp)
+.meas op VOUT_N FIND V(outn)
+.meas op VMARGIN PARAM='V(outn)-V(outp)'
+.end
+

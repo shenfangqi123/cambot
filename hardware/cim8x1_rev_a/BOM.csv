@@ -1,0 +1,26 @@
+Reference,Quantity,Function,Proposed device/value,Minimum requirement,Notes
+U1,1,8-channel DAC,AD5676R,8-channel 16-bit SPI simultaneous update,Use gain 1 and external 2.500 V reference
+U2,1,Voltage reference,ADR4525,2.500 V precision reference,Verify chosen grade and capacitors
+U3,1,VCM buffer,OPA320,RRIO unity-gain stable low offset,Buffer 10k/10k divider
+U4,1,Dual TIA,OPA2320,Dual RRIO low-offset >=10 MHz,One package improves channel matching
+U5,1,Differential ADC,ADS1115,16-bit differential PGA >=250 SPS,Initial setting +/-2.048 V 860 SPS
+R0P/R1P/R2P/R4P/R6P/R7P,6,Positive baseline weights,100.000 kOhm 0.1%,Thin-film <=25 ppm/C,Measure as built
+R3P,1,Positive weight 3,10.545 kOhm target 0.1%,Thin-film series combination allowed,Measure as built
+R5P,1,Positive weight 5,10.000 kOhm 0.1%,Thin-film <=25 ppm/C,Measure as built
+R3N/R5N,2,Negative baseline weights,100.000 kOhm 0.1%,Thin-film <=25 ppm/C,Measure as built
+R0N,1,Negative weight 0,40.217 kOhm target 0.1%,Thin-film series combination allowed,Measure as built
+R1N,1,Negative weight 1,19.011 kOhm target 0.1%,Thin-film series combination allowed,Measure as built
+R2N,1,Negative weight 2,15.801 kOhm target 0.1%,Thin-film series combination allowed,Measure as built
+R4N,1,Negative weight 4,13.687 kOhm target 0.1%,Thin-film series combination allowed,Measure as built
+R6N,1,Negative weight 6,12.195 kOhm target 0.1%,Thin-film series combination allowed,Measure as built
+R7N,1,Negative weight 7,10.857 kOhm target 0.1%,Thin-film series combination allowed,Measure as built
+RF_P/RF_N,2,TIA feedback,2.49 kOhm 0.1%,Matched thin-film <=25 ppm/C,Place adjacent to U4
+CF_P/CF_N,2,TIA compensation,22 pF C0G,Fit options 10/22/47 pF,Finalize after stability simulation
+RVD_TOP/RVD_BOT,2,VCM divider,10 kOhm 0.1%,Matched pair <=25 ppm/C,Lower resistor bypassed by 100 nF
+RADC_P/RADC_N,2,ADC input isolation,100 Ohm 1%,Thin-film,Place near ADC
+RPU_SCL/RPU_SDA,2,I2C pull-up,4.7 kOhm,To ESP32 I/O rail,Adjust for bus capacitance
+RPU_RESET,1,DAC reset pull-up,10 kOhm,To ESP32 I/O rail,
+CDEC,8+,Local decoupling,100 nF X7R,One at every supply pin,Use short return
+CBULK,4+,Local bulk,1 uF X7R,DAC reference ADC and op-amp areas,Check vendor data sheets
+CIN,1,Board bulk,10 uF X7R,At 3V3_A entry,
+
