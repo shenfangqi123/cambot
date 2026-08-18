@@ -1,99 +1,63 @@
 #include "head_classifier.h"
 
-#include <cstring>
-#include <new>
-#include "esp_heap_caps.h"
-#include "esp_log.h"
-#include "tensorflow/lite/micro/micro_interpreter.h"
-#include "tensorflow/lite/micro/micro_mutable_op_resolver.h"
-#include "tensorflow/lite/schema/schema_generated.h"
+#include <cmath>
 
-extern const uint8_t head_classifier_int8_tflite_start[]
-    asm("_binary_head_classifier_int8_tflite_start");
-extern const uint8_t head_classifier_int8_tflite_end[]
-    asm("_binary_head_classifier_int8_tflite_end");
+#include "head_features.h"
+#include "esp_log.h"
 
 namespace {
-constexpr size_t kImageBytes = 96 * 96;
-constexpr size_t kTensorArenaBytes = 256 * 1024;
+constexpr float kFeatureScale = 0.026226934045553207f;
+constexpr int kFeatureZeroPoint = -128;
 constexpr float kHeadThreshold = 0.5f;
 const char *kTag = "head_classifier";
 
-tflite::MicroInterpreter *s_interpreter;
-uint8_t *s_tensor_arena;
-
-tflite::MicroMutableOpResolver<7> &resolver()
-{
-    static tflite::MicroMutableOpResolver<7> instance;
-    static bool initialized = false;
-    if (!initialized) {
-        instance.AddQuantize();
-        instance.AddConv2D();
-        instance.AddMaxPool2D();
-        instance.AddMean();
-        instance.AddFullyConnected();
-        instance.AddSoftmax();
-        initialized = true;
-    }
-    return instance;
-}
+// Rows are the eight digital features; columns are [headless, head]. These are
+// the frozen bias-free CIM-layer weights, evaluated digitally on the ESP32.
+constexpr float kWeights[HEAD_FEATURE_COUNT][2] = {
+    {-0.16272592544555664f, -0.3665035665035248f},
+    { 0.9455403685569763f,   0.36154091358184814f},
+    { 0.4916837215423584f,  -0.23884069919586182f},
+    {-0.336378276348114f,    0.8265992403030396f},
+    { 0.37774795293807983f, -0.4867849051952362f},
+    {-0.2134329229593277f,   1.0203548669815063f},
+    { 0.9381403923034668f,  -0.048951324075460434f},
+    { 0.7713012099266052f,  -0.3542526960372925f},
+};
 }  // namespace
 
 esp_err_t head_classifier_init(void)
 {
-    const tflite::Model *model = tflite::GetModel(head_classifier_int8_tflite_start);
-    if (model->version() != TFLITE_SCHEMA_VERSION) {
-        ESP_LOGE(kTag, "model schema %lu, runtime schema %d",
-                 static_cast<unsigned long>(model->version()), TFLITE_SCHEMA_VERSION);
-        return ESP_ERR_INVALID_VERSION;
+    const esp_err_t result = head_features_init();
+    if (result == ESP_OK) {
+        ESP_LOGI(kTag, "digital 8x2 classifier ready (bias-free, threshold=%.2f)",
+                 static_cast<double>(kHeadThreshold));
     }
-
-    s_tensor_arena = static_cast<uint8_t *>(heap_caps_malloc(
-        kTensorArenaBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-    if (s_tensor_arena == nullptr) {
-        s_tensor_arena = static_cast<uint8_t *>(heap_caps_malloc(
-            kTensorArenaBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-    }
-    if (s_tensor_arena == nullptr) return ESP_ERR_NO_MEM;
-
-    static tflite::MicroInterpreter interpreter(model, resolver(), s_tensor_arena,
-                                                 kTensorArenaBytes);
-    s_interpreter = &interpreter;
-    if (s_interpreter->AllocateTensors() != kTfLiteOk) {
-        ESP_LOGE(kTag, "AllocateTensors failed (arena=%u bytes)",
-                 static_cast<unsigned>(kTensorArenaBytes));
-        return ESP_ERR_NO_MEM;
-    }
-
-    const TfLiteTensor *input = s_interpreter->input(0);
-    const TfLiteTensor *output = s_interpreter->output(0);
-    if (input->type != kTfLiteUInt8 || input->bytes != kImageBytes ||
-        output->type != kTfLiteUInt8 || output->bytes != 2) {
-        ESP_LOGE(kTag, "unexpected model input/output tensors");
-        return ESP_ERR_INVALID_SIZE;
-    }
-    ESP_LOGI(kTag, "INT8 model ready: %u bytes, arena used: %u bytes",
-             static_cast<unsigned>(head_classifier_int8_tflite_end -
-                                   head_classifier_int8_tflite_start),
-             static_cast<unsigned>(s_interpreter->arena_used_bytes()));
-    return ESP_OK;
+    return result;
 }
 
 esp_err_t head_classifier_predict(const uint8_t *gray96, size_t size,
                                   float *head_probability, bool *has_head)
 {
-    if (s_interpreter == nullptr || gray96 == nullptr || size != kImageBytes ||
-        head_probability == nullptr || has_head == nullptr) {
+    if (gray96 == nullptr || head_probability == nullptr || has_head == nullptr) {
         return ESP_ERR_INVALID_ARG;
     }
-    TfLiteTensor *input = s_interpreter->input(0);
-    // The converted model uses uint8 input scale=1 and zero point=0, so camera bytes copy directly.
-    memcpy(input->data.uint8, gray96, kImageBytes);
-    if (s_interpreter->Invoke() != kTfLiteOk) return ESP_FAIL;
 
-    const TfLiteTensor *output = s_interpreter->output(0);
-    const int head_value = output->data.uint8[1];
-    *head_probability = (head_value - output->params.zero_point) * output->params.scale;
+    int8_t quantized_features[HEAD_FEATURE_COUNT];
+    const esp_err_t result =
+        head_features_extract(gray96, size, quantized_features);
+    if (result != ESP_OK) return result;
+
+    float logits[2] = {0.0f, 0.0f};
+    for (size_t feature = 0; feature < HEAD_FEATURE_COUNT; ++feature) {
+        const float real_feature =
+            (static_cast<int>(quantized_features[feature]) - kFeatureZeroPoint) *
+            kFeatureScale;
+        logits[0] += real_feature * kWeights[feature][0];
+        logits[1] += real_feature * kWeights[feature][1];
+    }
+
+    // Two-class Softmax reduced to a numerically stable logistic expression.
+    *head_probability = 1.0f / (1.0f + std::exp(logits[0] - logits[1]));
     *has_head = *head_probability >= kHeadThreshold;
     return ESP_OK;
 }
